@@ -13,7 +13,7 @@ let me=null,clients=[],agents=[],view={n:'list'},q='',tab='clients',unsub=[],log
 const admin=()=>me&&me.role==='admin';
 
 function calc(c){const p=c.payments||[];const paid=p.reduce((s,x)=>s+N(x.montant),0);const pen=p.filter(x=>x.retard).length*PEN;const due=N(c.totalRemb)+pen;return{paid,pen,due,solde:Math.max(0,due-paid)}}
-const agentName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:(id?'Agent inconnu':'Non assigné')};
+const agentName=id=>{const a=agents.find(x=>x.id===id);return a?a.name:(id?'Collaborateur inconnu':'Non assigné')};
 function two(b,fn){if(b.dataset.arm){fn()}else{b.dataset.arm=1;b.textContent='Confirmer ?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=b.dataset.lbl||'Retirer'}},3500)}}
 const fail=e=>{const x=$('#fe')||$('#pe');if(x)x.textContent='Refusé : '+(e.code||e.message)};
 
@@ -38,7 +38,7 @@ function login(){
     try{await sendPasswordResetEmail(auth,m);$('#le').className='ok';$('#le').textContent='E-mail de réinitialisation envoyé.'}catch(x){$('#le').textContent='Impossible d’envoyer l’e-mail.'}};
 }
 function start(){
-  $('#who').innerHTML=esc(me.name)+' <span class="tag">'+(admin()?'Admin':'Agent')+'</span>';
+  $('#who').innerHTML=esc(me.name)+' <span class="tag">'+(admin()?'Admin':'Collaborateur')+'</span>';
   const cq=admin()?collection(db,'clients'):query(collection(db,'clients'),where('agentId','==',me.uid));
   unsub.push(onSnapshot(cq,s=>{clients=s.docs.map(d=>({id:d.id,...d.data()}));soft()},e=>{$('#app').innerHTML='<div class="card c err">Lecture refusée : '+esc(e.code)+'</div>'}));
   if(admin())unsub.push(onSnapshot(query(collection(db,'users'),where('role','==','agent')),s=>{agents=s.docs.map(d=>({id:d.id,...d.data()}));soft()}));
@@ -64,14 +64,14 @@ function list(){
   $('#nw').onclick=()=>go({n:'form',id:null});
   const qi=$('#q');qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;list();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
 }
-const tabs=()=>admin()?'<div class="tabs row" style="margin-bottom:12px"><button class="'+(tab==='clients'?'on':'')+'" data-t="clients">Clients</button><button class="'+(tab==='agents'?'on':'')+'" data-t="agents">Agents ('+agents.length+')</button></div>':'';
+const tabs=()=>admin()?'<div class="tabs row" style="margin-bottom:12px"><button class="'+(tab==='clients'?'on':'')+'" data-t="clients">Clients</button><button class="'+(tab==='agents'?'on':'')+'" data-t="agents">Collaborateurs ('+agents.length+')</button></div>':'';
 const bindTabs=()=>document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
 
 /* ---------- Gestion des agents (admin) ---------- */
 let sec;
 function agentsPage(){
-  let h=tabs()+'<div class="card"><h2>Ajouter un agent</h2><div class="grid"><div><label>Nom complet</label><input id="an"></div><div><label>E-mail</label><input id="ae" type="email"></div><div><label>Mot de passe provisoire (6+ caractères)</label><input id="ap" type="text"></div></div><p id="ar" class="err"></p><button class="g" id="ab">Créer le compte</button></div><div class="card"><h2>Agents</h2>';
-  if(!agents.length)h+='<p class="mut">Aucun agent.</p>';
+  let h=tabs()+'<div class="card"><h2>Ajouter un collaborateur</h2><div class="grid"><div><label>Nom complet</label><input id="an"></div><div><label>E-mail</label><input id="ae" type="email"></div><div><label>Mot de passe provisoire (6+ caractères)</label><input id="ap" type="text"></div></div><p id="ar" class="err"></p><button class="g" id="ab">Créer le compte</button></div><div class="card"><h2>Collaborateurs</h2>';
+  if(!agents.length)h+='<p class="mut">Aucun collaborateur.</p>';
   agents.forEach(a=>{const n=clients.filter(c=>c.agentId===a.id).length;h+='<div class="cl" style="cursor:default"><div><b>'+esc(a.name)+'</b> '+(a.active===false?'<span class="tag late">Désactivé</span>':'')+'<br><small>'+esc(a.email)+' · '+n+' client(s)</small></div><div class="row"><button class="s o" data-rp="'+esc(a.id)+'">Mot de passe</button><button class="s '+(a.active===false?'g':'d')+'" data-ac="'+esc(a.id)+'">'+(a.active===false?'Activer':'Désactiver')+'</button></div></div>'});
   $('#app').innerHTML=h+'</div>';bindTabs();
   $('#ab').onclick=async()=>{const n=$('#an').value.trim(),m=$('#ae').value.trim(),p=$('#ap').value,r=$('#ar');r.className='err';r.textContent='';
@@ -79,7 +79,7 @@ function agentsPage(){
     try{sec=sec||getApps().find(x=>x.name==='sec')||initializeApp(firebaseConfig,'sec');const sa=getAuth(sec);
       const cr=await createUserWithEmailAndPassword(sa,m,p);await signOut(sa);
       await setDoc(doc(db,'users',cr.user.uid),{name:n,email:m,role:'agent',active:true,createdAt:Date.now()});
-      r.className='ok';r.textContent='Agent créé. Donnez-lui son e-mail et son mot de passe provisoire.';
+      r.className='ok';r.textContent='Collaborateur créé. Donnez-lui son e-mail et son mot de passe provisoire.';
     }catch(e){r.textContent='Échec : '+(e.code||e.message)}};
   document.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{const a=agents.find(x=>x.id===b.dataset.ac);updateDoc(doc(db,'users',a.id),{active:a.active===false})});
   document.querySelectorAll('[data-rp]').forEach(b=>b.onclick=async()=>{const a=agents.find(x=>x.id===b.dataset.rp);try{await sendPasswordResetEmail(auth,a.email);b.textContent='E-mail envoyé'}catch(e){b.textContent='Échec'}});
@@ -93,7 +93,7 @@ function form(){
   let h='<div class="card"><h2>'+(view.id?'Modifier le client':'Nouveau client')+'</h2>';
   FIELDS.forEach(([t,fs])=>{h+='<h3>'+t+'</h3><div class="grid">'+fs.map(([k,l])=>inp(k,l)).join('')+'</div>'});
   h+='<h3>Conditions du microcrédit</h3><div class="grid">'+inp('montant','Montant prêté (HTG)','number')+inp('dateDec','Date de décaissement','date')+inp('totalRemb','Total à rembourser (HTG)','number')+inp('parVers','Montant par versement (HTG)','number')+inp('nbVers','Nombre de versements','number')+'<div><label>Fréquence</label><select data-k="freq"><option value="samedi"'+(c.freq!=='mois'?' selected':'')+'>Chaque samedi</option><option value="mois"'+(c.freq==='mois'?' selected':'')+'>Chaque mois</option></select></div>';
-  if(admin())h+='<div><label>Agent responsable</label><select data-k="agentId"><option value="">— Non assigné —</option>'+agents.map(a=>'<option value="'+esc(a.id)+'"'+(c.agentId===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div>';
+  if(admin())h+='<div><label>Collaborateur responsable</label><select data-k="agentId"><option value="">— Non assigné —</option>'+agents.map(a=>'<option value="'+esc(a.id)+'"'+(c.agentId===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div>';
   h+='</div><p id="fe" class="err"></p><div class="row"><button id="sv" class="g">Enregistrer</button><button id="cx" class="o">Annuler</button></div></div>';
   $('#app').innerHTML=h;
   $('#cx').onclick=()=>go(view.id?{n:'detail',id:view.id}:{n:'list'});
@@ -114,7 +114,7 @@ function detail(){
   const k=calc(c),p=(c.payments||[]).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const info=(l,v)=>'<div><label>'+l+'</label><div>'+esc(v||'—')+'</div></div>';
   let h='<div class="row" style="margin-bottom:10px"><button class="o" id="bk">← Retour</button><div class="f"></div><button id="ed">Modifier les infos</button>'+(admin()?'<button class="d" id="dl" data-lbl="Supprimer">Supprimer</button>':'')+'</div>';
-  h+='<div class="card"><h2>'+esc(c.nom)+'</h2><div class="grid">'+info('Téléphone',c.tel)+info('Adresse',c.adresse)+info('CIN / NIF',c.cin)+info('Activité',c.activite)+info('Lieu de l’activité',c.lieu)+info('Avaliseur',c.avNom)+info('Tél. avaliseur',c.avTel)+(admin()?info('Agent',agentName(c.agentId)):'')+'</div></div>';
+  h+='<div class="card"><h2>'+esc(c.nom)+'</h2><div class="grid">'+info('Téléphone',c.tel)+info('Adresse',c.adresse)+info('CIN / NIF',c.cin)+info('Activité',c.activite)+info('Lieu de l’activité',c.lieu)+info('Avaliseur',c.avNom)+info('Tél. avaliseur',c.avTel)+(admin()?info('Collaborateur',agentName(c.agentId)):'')+'</div></div>';
   h+='<div class="grid" style="margin-bottom:14px"><div class="stat"><span>Montant prêté</span><b>'+fmt(c.montant)+'</b></div><div class="stat"><span>Total à rembourser</span><b>'+fmt(c.totalRemb)+'</b></div><div class="stat"><span>Versement ('+(c.freq==='mois'?'mensuel':'chaque samedi')+')</span><b>'+fmt(c.parVers)+'</b></div><div class="stat"><span>Décaissement</span><b>'+esc(c.dateDec||'—')+'</b></div><div class="stat"><span>Déjà versé</span><b>'+fmt(k.paid)+'</b></div><div class="stat"><span>Pénalités</span><b>'+fmt(k.pen)+'</b></div><div class="stat"><span>Solde restant</span><b style="color:var(--pri)">'+fmt(k.solde)+'</b></div><div class="stat"><span>Versements</span><b>'+p.length+' / '+N(c.nbVers)+'</b></div></div>';
   h+='<div class="card"><div class="row" style="justify-content:space-between"><h2>Suivi des versements</h2><div><label>Papier thermique</label><select id="rw"><option value="58">58 mm</option><option value="80">80 mm</option></select></div></div><div class="row"><div class="f"><label>Date</label><input type="date" id="pd" value="'+new Date().toISOString().slice(0,10)+'"></div><div class="f"><label>Montant versé (HTG)</label><input type="number" id="pm" value="'+N(c.parVers)+'"></div><div class="f"><label>Retard &gt; 1 jour (+'+PEN+' HTG)</label><select id="pr"><option value="0">Non</option><option value="1">Oui</option></select></div><button class="o" id="pa" style="align-self:flex-end">Ajouter</button><button class="g" id="pp" style="align-self:flex-end">Ajouter + reçu</button></div><p id="pe" class="err"></p>';
   if(!p.length)h+='<p class="mut">Aucun versement enregistré.</p>';
@@ -149,7 +149,7 @@ function receipt(c,pid){
   pg.textContent='@media print{@page{size:'+w+'mm auto;margin:0}}';
   el.style.width=(w==='80'?'72':'52')+'mm';
   el.innerHTML='<div class="ct"><h4>BUILDING</h4>Future Together<br>Tél. +509 3169 1478<br>5617 8090</div><hr><div class="ct"><b>REÇU DE VERSEMENT</b></div><hr>'
-   +r('Client',c.nom)+r('Tél.',c.tel||'—')+r('Agent',me.name)+'<hr>'
+   +r('Client',c.nom)+r('Tél.',c.tel||'—')+r('Collab.',me.name)+'<hr>'
    +r('Montant prêté',fmt(c.montant))+r('Total à rembourser',fmt(c.totalRemb))+'<hr>'
    +r('Versement N°',i+1+' / '+(N(c.nbVers)||'—'))+r('Date',d)+r('Montant versé',fmt(x.montant))
    +(x.retard?r('Pénalité retard','+'+fmt(PEN)):'')+'<hr>'
